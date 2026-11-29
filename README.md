@@ -1,13 +1,26 @@
+<!-- logo: assets/logo.png, added once generated -->
+
 # sea-orm-sluggable
 
-Unique, transliterated slugs for [SeaORM](https://www.sea-ql.org/SeaORM/) entities,
-generated automatically on save.
+**Unique, readable URL slugs for [SeaORM](https://www.sea-ql.org/SeaORM/) entities, generated on save.**
 
-- `"Rust for PHP developers"` -> `rust-for-php-developers`
-- taken? -> `rust-for-php-developers-1`, `-2`, ...
-- any script to ASCII out of the box, official national rules per language behind a feature
-- one or several source columns, uniqueness within a scope, custom suffixes, reserved words
-- `find_by_slug` for any entity
+[![crates.io](https://img.shields.io/crates/v/sea-orm-sluggable.svg)](https://crates.io/crates/sea-orm-sluggable)
+[![docs.rs](https://img.shields.io/docsrs/sea-orm-sluggable)](https://docs.rs/sea-orm-sluggable)
+[![CI](https://github.com/axvilab/sea-orm-sluggable/actions/workflows/ci.yml/badge.svg)](https://github.com/axvilab/sea-orm-sluggable/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/sea-orm-sluggable.svg)](#license)
+
+Describe the slug once, and every insert gets one: `"Rust for PHP developers"` becomes
+`rust-for-php-developers`, the next one `rust-for-php-developers-1`. Think
+[spatie/laravel-sluggable](https://github.com/spatie/laravel-sluggable), for SeaORM.
+
+## Features
+
+- **Automatic** — one trait and one line in the save hook, no manual slug code
+- **Unique** — `title`, `title-1`, `title-2`, …, optionally only within a scope (per category, per tenant)
+- **Any language** — every script is transliterated to ASCII; official national rules per feature (`uk` today), or your own
+- **Safe for URLs** — slugs stay stable on update by default; reserved words (`new`, `edit`) never become slugs
+- **Flexible** — several source columns, separator, length, custom suffixes, conditional skipping
+- **Tested** — against a real database (in-memory SQLite), every doc example compiled
 
 ## Installation
 
@@ -16,9 +29,9 @@ generated automatically on save.
 sea-orm-sluggable = "0.1"
 ```
 
-## Usage
+## Quick start
 
-Describe the slug once:
+Describe the slug:
 
 ```rust
 use sea_orm_sluggable::{SlugConfig, Sluggable};
@@ -30,7 +43,7 @@ impl Sluggable for posts::ActiveModel {
 }
 ```
 
-and fill it in the save hook:
+Fill it in the save hook:
 
 ```rust
 #[async_trait::async_trait]
@@ -41,7 +54,7 @@ impl ActiveModelBehavior for posts::ActiveModel {
 }
 ```
 
-Every `insert` now gets a unique slug:
+That's it:
 
 ```rust
 let post = posts::ActiveModel {
@@ -52,12 +65,8 @@ let post = posts::ActiveModel {
 .await?;
 
 assert_eq!(post.slug, "hello-world");
-```
 
-Find rows by slug:
-
-```rust
-let post = sea_orm_sluggable::find_by_slug::<posts::Entity, _>(&db, posts::Column::Slug, "hello-world").await?;
+let found = sea_orm_sluggable::find_by_slug::<posts::Entity, _>(&db, posts::Column::Slug, "hello-world").await?;
 ```
 
 ## When the slug is generated
@@ -67,12 +76,12 @@ SlugConfig::new([posts::Column::Title], posts::Column::Slug)
     .on_create(true)          // default: on
     .on_update(true)          // default: off, see below
     .prevent_overwrite(true)  // default: off; keep a slug an editor typed in
-    .skip_when(|post: &posts::ActiveModel| post.draft.clone().unwrap());
+    .skip_when(|post: &posts::ActiveModel| post.draft.clone().unwrap())
 ```
 
-`on_update` is off by default: changing a slug breaks every link to the old URL.
-When it is on, the slug is rebuilt only if a source column changed, and the row
-never collides with its own slug.
+`on_update` is off by default: changing a slug breaks every link to the old URL. When it is
+on, the slug is rebuilt only if a source column changed, and a row never collides with its
+own slug.
 
 ### Several source columns
 
@@ -91,6 +100,13 @@ SlugConfig::new([posts::Column::Title], posts::Column::Slug)
 // "hello" can exist once per category
 ```
 
+With [sea-orm-soft-delete](https://github.com/axvilab/sea-orm-soft-delete), scope to rows
+outside the trash, so a trashed post frees its slug:
+
+```rust
+.scope(|_| Condition::all().add(posts::Column::DeletedAt.is_null()))
+```
+
 ## Options
 
 ```rust
@@ -98,22 +114,22 @@ use sea_orm_sluggable::SlugOptions;
 
 SlugConfig::new([posts::Column::Title], posts::Column::Slug).options(
     SlugOptions::default()
-        .separator("_")          // default "-"
-        .max_length(100)         // default 250, cut before the suffix is added
-        .suffix_start(2)         // default 1: "title", "title-1", "title-2"
-        .suffix_on_first(true)   // default off: "title-1" even when "title" is free
-        .suffix_with(|_slug, attempt| format!("v{attempt}")), // "title-v1"
-        .reserved(["new", "edit", "feed"]),                   // default none
+        .separator("_")                                      // default "-"
+        .max_length(100)                                     // default 250, cut before the suffix
+        .suffix_start(2)                                     // default 1: "title", "title-1", ...
+        .suffix_on_first(true)                               // default off: "title-1" even when free
+        .suffix_with(|_slug, attempt| format!("v{attempt}")) // "title-v1" instead of "title-1"
+        .reserved(["new", "edit", "feed"]),                  // default none
 )
 ```
 
 ### Reserved words
 
-Slugs your routes already use must not be taken by a row: a post titled "New" would
-shadow `/posts/new`. List them, and such a slug gets a suffix instead (`new-1`).
-The comparison ignores case. The idea comes from Rails' FriendlyId.
+A post titled "New" must not take the slug `new` and shadow your `/posts/new` route. List the
+words your routes use, and such a slug gets a suffix instead (`new-1`). The comparison ignores
+case. The idea comes from Rails' [FriendlyId](https://github.com/norman/friendly_id).
 
-Without a model, build a slug or a unique slug directly:
+### Without a model
 
 ```rust
 let slug = sea_orm_sluggable::slugify("Hello, World!", &SlugOptions::default());
@@ -133,7 +149,7 @@ sea-orm-sluggable = { version = "0.1", features = ["uk"] }
 use sea_orm_sluggable::{languages::Ukrainian, SlugOptions};
 
 let options = SlugOptions::default().transliterator(Ukrainian);
-// "Юрій Яковенко" -> "yurii-yakovenko"   (AnyAscii: "yuriy-yakovenko")
+// "Юрій Яковенко" -> "yurii-yakovenko"   (AnyAscii alone: "yuriy-yakovenko")
 ```
 
 | Feature | Language | Rules |
@@ -142,7 +158,7 @@ let options = SlugOptions::default().transliterator(Ukrainian);
 
 ### Your own language
 
-Implement `Transliterator` in your app and pass it to `SlugOptions::transliterator`:
+Implement `Transliterator` and pass it to `SlugOptions::transliterator`:
 
 ```rust
 use sea_orm_sluggable::Transliterator;
@@ -161,19 +177,39 @@ impl Transliterator for Polish {
 
 1. Copy `src/languages/uk.rs` to `src/languages/<code>.rs` and replace the table.
 2. Add tests built from the official examples of your national standard.
-3. Add the feature to `Cargo.toml` and a `#[cfg(feature = "<code>")]` export in
-   `src/languages/mod.rs`.
+3. Add the feature to `Cargo.toml` and a `#[cfg(feature = "<code>")]` export in `src/languages/mod.rs`.
 4. Add a row to the table above and open a pull request.
 
 ## Errors
 
-`fill_slug` returns `SlugError::Empty` when the source has no letters or digits
-(for example `"!!!"`), and `SlugError::Db` when the uniqueness query fails. Inside
-`before_save` the `?` turns both into `DbErr`.
+`fill_slug` returns `SlugError::Empty` when the source has no letters or digits (for example
+`"!!!"`), and `SlugError::Db` when the uniqueness query fails. Inside `before_save` the `?`
+turns both into `DbErr`.
 
-## Testing
+## Coming from Laravel
 
-The package tests run against in-memory SQLite, no database server needed:
+| spatie/laravel-sluggable (v6) | sea-orm-sluggable |
+|---|---|
+| `#[Sluggable]` / `use HasSlug` + `getSlugOptions()` | `impl Sluggable` + `fill_slug` in `before_save` |
+| `from: 'title'` / `generateSlugsFrom('title')` | `SlugConfig::new([Column::Title], ...)` |
+| `to: 'slug'` / `saveSlugsTo('slug')` | `SlugConfig::new(..., Column::Slug)` |
+| `onUpdate: false` | the default; `.on_update(true)` to regenerate |
+| `preventOverwrite: true` | `.prevent_overwrite(true)` |
+| `skipGenerateWhen(fn)` | `.skip_when(fn)` |
+| `extraScope(fn)` | `.scope(fn)` |
+| `separator: '_'` | `SlugOptions::separator("_")` |
+| `maxLength: 100` | `SlugOptions::max_length(100)` |
+| `startSlugSuffixFrom(2)` | `SlugOptions::suffix_start(2)` |
+| `useSuffixOnFirstOccurrence()` | `SlugOptions::suffix_on_first(true)` |
+| `usingSuffixGenerator(fn)` | `SlugOptions::suffix_with(fn)` |
+| `language: 'uk'` | `SlugOptions::transliterator(Ukrainian)` |
+| `Post::findBySlug($slug)` | `find_by_slug::<posts::Entity, _>(...)` |
+| — | `SlugOptions::reserved([...])` |
+
+## Contributing
+
+Issues and pull requests are welcome, language tables especially. The tests need no database
+server:
 
 ```sh
 cargo test --all-features
@@ -181,4 +217,13 @@ cargo test --all-features
 
 ## License
 
-MIT
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion
+in this crate by you, as defined in the Apache-2.0 license, shall be dual licensed as above,
+without any additional terms or conditions.
+
+---
+
+Made by [AxVi](https://axvi.dev) · part of [AxViLab](https://github.com/axvilab)

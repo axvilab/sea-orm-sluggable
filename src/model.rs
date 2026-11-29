@@ -11,7 +11,23 @@ type ScopeFn<A> = Box<dyn Fn(&A) -> Condition + Send + Sync>;
 
 /// Gives an `ActiveModel` an automatically generated slug.
 ///
-/// ```ignore
+/// ```
+/// # mod categories {
+/// #     use sea_orm::entity::prelude::*;
+/// #     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
+/// #     #[sea_orm(table_name = "categories")]
+/// #     pub struct Model {
+/// #         #[sea_orm(primary_key)]
+/// #         pub id: i32,
+/// #         pub title: String,
+/// #         pub slug: String,
+/// #     }
+/// #     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+/// #     pub enum Relation {}
+/// # }
+/// use sea_orm::entity::prelude::*;
+/// use sea_orm_sluggable::{SlugConfig, Sluggable};
+///
 /// impl Sluggable for categories::ActiveModel {
 ///     fn slug_config() -> SlugConfig<Self> {
 ///         SlugConfig::new([categories::Column::Title], categories::Column::Slug)
@@ -21,9 +37,12 @@ type ScopeFn<A> = Box<dyn Fn(&A) -> Condition + Send + Sync>;
 /// #[async_trait::async_trait]
 /// impl ActiveModelBehavior for categories::ActiveModel {
 ///     async fn before_save<C: ConnectionTrait>(self, db: &C, insert: bool) -> Result<Self, DbErr> {
+///         // "Rust for PHP developers" -> "rust-for-php-developers",
+///         // or "rust-for-php-developers-1" when that one is taken.
 ///         Ok(sea_orm_sluggable::fill_slug(self, db, insert).await?)
 ///     }
 /// }
+/// # fn main() {}
 /// ```
 pub trait Sluggable: ActiveModelTrait + Send {
     /// Where the slug comes from, where it goes, and how it is built.
@@ -99,10 +118,31 @@ impl<A: ActiveModelTrait> SlugConfig<A> {
     /// Makes the slug unique only among rows matching the returned condition,
     /// e.g. within one category or tenant.
     ///
-    /// ```ignore
-    /// .scope(|post: &posts::ActiveModel| {
-    ///     Condition::all().add(posts::Column::CategoryId.eq(post.category_id.clone().unwrap()))
-    /// })
+    /// ```
+    /// # mod posts {
+    /// #     use sea_orm::entity::prelude::*;
+    /// #     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
+    /// #     #[sea_orm(table_name = "posts")]
+    /// #     pub struct Model {
+    /// #         #[sea_orm(primary_key)]
+    /// #         pub id: i32,
+    /// #         pub category_id: i32,
+    /// #         pub title: String,
+    /// #         pub slug: String,
+    /// #     }
+    /// #     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    /// #     pub enum Relation {}
+    /// #     impl ActiveModelBehavior for ActiveModel {}
+    /// # }
+    /// use sea_orm::{entity::prelude::*, Condition};
+    /// use sea_orm_sluggable::SlugConfig;
+    ///
+    /// // "hello" can exist once per category.
+    /// let config = SlugConfig::new([posts::Column::Title], posts::Column::Slug).scope(
+    ///     |post: &posts::ActiveModel| {
+    ///         Condition::all().add(posts::Column::CategoryId.eq(post.category_id.clone().unwrap()))
+    ///     },
+    /// );
     /// ```
     #[must_use]
     pub fn scope(mut self, scope: impl Fn(&A) -> Condition + Send + Sync + 'static) -> Self {

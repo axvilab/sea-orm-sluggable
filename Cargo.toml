@@ -3,12 +3,12 @@ name = "sea-orm-sluggable"
 version = "0.1.0"
 edition = "2021"
 description = "Unique, transliterated slugs for SeaORM entities"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 readme = "README.md"
+repository = "https://github.com/axvilab/sea-orm-sluggable"
+documentation = "https://docs.rs/sea-orm-sluggable"
 keywords = ["sea-orm", "slug", "slugify", "transliteration"]
 categories = ["database", "text-processing"]
-# Lives inside axvicode-rs until the API settles; published later.
-publish = false
 
 [features]
 default = []
@@ -23,3 +23,6 @@ sea-orm = { version = "2.0", default-features = false }
 async-trait = "0.1"
 sea-orm = { version = "2.0", default-features = false, features = ["macros", "sqlx-sqlite", "runtime-tokio-rustls"] }
 tokio = { version = "1", features = ["macros", "rt"] }
+
+[package.metadata.docs.rs]
+all-features = true

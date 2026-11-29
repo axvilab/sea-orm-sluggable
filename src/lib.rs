@@ -2,7 +2,21 @@
 //!
 //! Describe the slug once, and it is filled in on every save:
 //!
-//! ```ignore
+//! ```
+//! # mod categories {
+//! #     use sea_orm::entity::prelude::*;
+//! #     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
+//! #     #[sea_orm(table_name = "categories")]
+//! #     pub struct Model {
+//! #         #[sea_orm(primary_key)]
+//! #         pub id: i32,
+//! #         pub title: String,
+//! #         pub slug: String,
+//! #     }
+//! #     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+//! #     pub enum Relation {}
+//! # }
+//! use sea_orm::entity::prelude::*;
 //! use sea_orm_sluggable::{SlugConfig, Sluggable};
 //!
 //! impl Sluggable for categories::ActiveModel {
@@ -19,6 +33,7 @@
 //!         Ok(sea_orm_sluggable::fill_slug(self, db, insert).await?)
 //!     }
 //! }
+//! # fn main() {}
 //! ```
 //!
 //! Text is transliterated to ASCII first. The default, [`AnyAscii`], handles any
