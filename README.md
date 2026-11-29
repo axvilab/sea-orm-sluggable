@@ -6,7 +6,7 @@ generated automatically on save.
 - `"Rust for PHP developers"` -> `rust-for-php-developers`
 - taken? -> `rust-for-php-developers-1`, `-2`, ...
 - any script to ASCII out of the box, official national rules per language behind a feature
-- one or several source columns, uniqueness within a scope, custom suffixes
+- one or several source columns, uniqueness within a scope, custom suffixes, reserved words
 - `find_by_slug` for any entity
 
 ## Installation
@@ -103,8 +103,15 @@ SlugConfig::new([posts::Column::Title], posts::Column::Slug).options(
         .suffix_start(2)         // default 1: "title", "title-1", "title-2"
         .suffix_on_first(true)   // default off: "title-1" even when "title" is free
         .suffix_with(|_slug, attempt| format!("v{attempt}")), // "title-v1"
+        .reserved(["new", "edit", "feed"]),                   // default none
 )
 ```
+
+### Reserved words
+
+Slugs your routes already use must not be taken by a row: a post titled "New" would
+shadow `/posts/new`. List them, and such a slug gets a suffix instead (`new-1`).
+The comparison ignores case. The idea comes from Rails' FriendlyId.
 
 Without a model, build a slug or a unique slug directly:
 

@@ -58,18 +58,36 @@ where
     if base.is_empty() {
         return Err(SlugError::Empty);
     }
-    if !options.always_suffix() && !is_taken::<E, C>(db, column, base, scope.clone()).await? {
+    if !options.always_suffix() && is_free::<E, C>(db, column, base, options, &scope).await? {
         return Ok(base.to_string());
     }
 
     let mut attempt = options.first_suffix();
     loop {
         let candidate = options.with_suffix(base, attempt);
-        if !is_taken::<E, C>(db, column, &candidate, scope.clone()).await? {
+        if is_free::<E, C>(db, column, &candidate, options, &scope).await? {
             return Ok(candidate);
         }
         attempt += 1;
     }
+}
+
+/// Neither reserved nor used by a row matching `scope`.
+async fn is_free<E, C>(
+    db: &C,
+    column: E::Column,
+    slug: &str,
+    options: &SlugOptions,
+    scope: &Condition,
+) -> Result<bool, DbErr>
+where
+    E: EntityTrait,
+    C: ConnectionTrait,
+{
+    if options.is_reserved(slug) {
+        return Ok(false);
+    }
+    Ok(!is_taken::<E, C>(db, column, slug, scope.clone()).await?)
 }
 
 async fn is_taken<E, C>(

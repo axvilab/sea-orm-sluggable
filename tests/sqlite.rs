@@ -238,3 +238,31 @@ async fn finds_rows_by_slug() {
     assert_eq!(found.map(|a| a.title), Some("Hello".to_string()));
     assert!(missing.is_none());
 }
+
+#[tokio::test]
+async fn reserved_words_are_never_used_as_slugs() {
+    let db = db().await;
+    let options = SlugOptions::default().reserved(["new", "Edit"]);
+
+    let mut slugs = Vec::new();
+    for title in ["New", "edit", "News"] {
+        slugs.push(
+            unique_slug::<article::Entity, _>(&db, article::Column::Slug, title, &options)
+                .await
+                .unwrap(),
+        );
+    }
+
+    assert_eq!(slugs, ["new-1", "edit-1", "news"]);
+}
+
+#[tokio::test]
+async fn reserved_words_apply_on_save() {
+    let db = db().await;
+    let config = SlugConfig::new([article::Column::Title], article::Column::Slug)
+        .options(SlugOptions::default().reserved(["feed"]));
+
+    let saved = insert_with(&db, draft("Feed"), &config).await.unwrap();
+
+    assert_eq!(saved.slug, "feed-1");
+}

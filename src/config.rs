@@ -15,6 +15,7 @@ pub struct SlugOptions {
     suffix_start: u32,
     suffix_on_first: bool,
     suffix: Option<SuffixFn>,
+    reserved: Vec<String>,
     transliterator: Box<dyn Transliterator>,
 }
 
@@ -26,6 +27,7 @@ impl Default for SlugOptions {
             suffix_start: 1,
             suffix_on_first: false,
             suffix: None,
+            reserved: Vec::new(),
             transliterator: Box::new(AnyAscii),
         }
     }
@@ -83,6 +85,28 @@ impl SlugOptions {
         self
     }
 
+    /// Slugs that must never be used, typically words your routes already
+    /// take: with `reserved(["new"])` a post titled "New" gets `new-1`, so it
+    /// cannot shadow `/posts/new`. Compared case-insensitively. Default: none.
+    ///
+    /// ```
+    /// use sea_orm_sluggable::SlugOptions;
+    ///
+    /// let options = SlugOptions::default().reserved(["new", "edit", "feed"]);
+    /// ```
+    #[must_use]
+    pub fn reserved<I, S>(mut self, words: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.reserved = words
+            .into_iter()
+            .map(|word| word.as_ref().to_lowercase())
+            .collect();
+        self
+    }
+
     /// Replaces the default [`AnyAscii`] transliteration.
     #[must_use]
     pub fn transliterator(mut self, transliterator: impl Transliterator + 'static) -> Self {
@@ -104,6 +128,12 @@ impl SlugOptions {
 
     pub(crate) const fn always_suffix(&self) -> bool {
         self.suffix_on_first
+    }
+
+    pub(crate) fn is_reserved(&self, slug: &str) -> bool {
+        self.reserved
+            .iter()
+            .any(|word| word.eq_ignore_ascii_case(slug))
     }
 
     pub(crate) fn to_ascii(&self, text: &str) -> String {
