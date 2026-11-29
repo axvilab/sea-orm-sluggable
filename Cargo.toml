@@ -1,0 +1,25 @@
+[package]
+name = "sea-orm-sluggable"
+version = "0.1.0"
+edition = "2021"
+description = "Unique, transliterated slugs for SeaORM entities"
+license = "MIT"
+readme = "README.md"
+keywords = ["sea-orm", "slug", "slugify", "transliteration"]
+categories = ["database", "text-processing"]
+# Lives inside axvicode-rs until the API settles; published later.
+publish = false
+
+[features]
+default = []
+# Official Ukrainian romanization (Cabinet of Ministers resolution No. 55, 2010)
+uk = []
+
+[dependencies]
+any_ascii = "0.3"
+sea-orm = { version = "2.0", default-features = false }
+
+[dev-dependencies]
+async-trait = "0.1"
+sea-orm = { version = "2.0", default-features = false, features = ["macros", "sqlx-sqlite", "runtime-tokio-rustls"] }
+tokio = { version = "1", features = ["macros", "rt"] }
