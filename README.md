@@ -6,10 +6,10 @@
 
 **Unique, readable URL slugs for [SeaORM](https://www.sea-ql.org/SeaORM/) entities, generated on save.**
 
-[![crates.io](https://img.shields.io/crates/v/sea-orm-sluggable.svg)](https://crates.io/crates/sea-orm-sluggable)
+[![crates.io](https://img.shields.io/crates/v/sea-orm-sluggable)](https://crates.io/crates/sea-orm-sluggable)
 [![docs.rs](https://img.shields.io/docsrs/sea-orm-sluggable)](https://docs.rs/sea-orm-sluggable)
 [![CI](https://github.com/axvilab/sea-orm-sluggable/actions/workflows/ci.yml/badge.svg)](https://github.com/axvilab/sea-orm-sluggable/actions/workflows/ci.yml)
-[![license](https://img.shields.io/crates/l/sea-orm-sluggable.svg)](#license)
+[![license](https://img.shields.io/crates/l/sea-orm-sluggable)](#license)
 
 Describe the slug once, and every insert gets one: `"Rust for PHP developers"` becomes
 `rust-for-php-developers`, the next one `rust-for-php-developers-1`. Think
