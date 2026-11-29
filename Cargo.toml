@@ -9,7 +9,7 @@ repository = "https://github.com/axvilab/sea-orm-sluggable"
 documentation = "https://docs.rs/sea-orm-sluggable"
 keywords = ["sea-orm", "slug", "slugify", "transliteration"]
 categories = ["database", "text-processing"]
-exclude = [".github/"]
+exclude = [".github/", "assets/"]
 
 [features]
 default = []
