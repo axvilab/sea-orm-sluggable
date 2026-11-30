@@ -1,7 +1,9 @@
 //! Runs against an in-memory SQLite database, so the package needs no server to test.
 
 use sea_orm::{
-    entity::prelude::*, ActiveValue::Set, Condition, Database, DatabaseConnection, Schema,
+    entity::prelude::*,
+    ActiveValue::{Set, Unchanged},
+    Condition, Database, DatabaseConnection, Schema,
 };
 use sea_orm_sluggable::{
     fill_slug, fill_slug_with, find_by_slug, unique_slug, SlugConfig, SlugError, SlugOptions,
@@ -265,4 +267,74 @@ async fn reserved_words_apply_on_save() {
     let saved = insert_with(&db, draft("Feed"), &config).await.unwrap();
 
     assert_eq!(saved.slug, "feed-1");
+}
+
+// ---- Regressions found in review ------------------------------------------------------
+
+#[tokio::test]
+async fn saving_the_same_title_again_keeps_a_suffixed_slug() {
+    let db = db().await;
+    let config = SlugConfig::new([article::Column::Title], article::Column::Slug).on_update(true);
+    let first = insert(&db, "Hello").await;
+    let second = insert(&db, "Hello").await;
+    assert_eq!(second.slug, "hello-1");
+    article::Entity::delete_by_id(first.id)
+        .exec(&db)
+        .await
+        .unwrap();
+
+    let mut article: article::ActiveModel = second.into();
+    article.title = Set("Hello".to_string());
+    let article = fill_slug_with(article, &db, false, &config).await.unwrap();
+
+    assert_eq!(article.slug.unwrap(), "hello-1");
+}
+
+#[tokio::test]
+async fn a_new_title_still_gets_a_new_slug_on_update() {
+    let db = db().await;
+    let config = SlugConfig::new([article::Column::Title], article::Column::Slug).on_update(true);
+    let saved = insert(&db, "Hello").await;
+
+    let mut article: article::ActiveModel = saved.into();
+    article.title = Set("Hello World".to_string());
+    let article = fill_slug_with(article, &db, false, &config).await.unwrap();
+
+    assert_eq!(article.slug.unwrap(), "hello-world");
+}
+
+#[tokio::test]
+async fn a_partial_update_with_some_sources_unset_keeps_the_slug() {
+    let db = db().await;
+    let config = SlugConfig::new(
+        [article::Column::Title, article::Column::Subtitle],
+        article::Column::Slug,
+    )
+    .on_update(true);
+    let saved = insert(&db, "Ada").await;
+
+    let partial = article::ActiveModel {
+        id: Unchanged(saved.id),
+        subtitle: Set(Some("Lovelace".to_string())),
+        ..Default::default()
+    };
+    let partial = fill_slug_with(partial, &db, false, &config).await.unwrap();
+
+    assert!(partial.slug.is_not_set());
+}
+
+#[tokio::test]
+async fn a_suffixed_slug_fits_max_length() {
+    let db = db().await;
+    let config = SlugConfig::new([article::Column::Title], article::Column::Slug)
+        .options(SlugOptions::default().max_length(8));
+    insert_with(&db, draft("Abcdefghij"), &config)
+        .await
+        .unwrap();
+
+    let second = insert_with(&db, draft("Abcdefghij"), &config)
+        .await
+        .unwrap();
+
+    assert_eq!(second.slug, "abcdef-1");
 }

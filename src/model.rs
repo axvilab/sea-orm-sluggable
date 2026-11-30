@@ -140,7 +140,11 @@ impl<A: ActiveModelTrait> SlugConfig<A> {
     /// // "hello" can exist once per category.
     /// let config = SlugConfig::new([posts::Column::Title], posts::Column::Slug).scope(
     ///     |post: &posts::ActiveModel| {
-    ///         Condition::all().add(posts::Column::CategoryId.eq(post.category_id.clone().unwrap()))
+    ///         // `try_as_ref` is `None` when the column is not set on this model.
+    ///         match post.category_id.try_as_ref() {
+    ///             Some(category) => Condition::all().add(posts::Column::CategoryId.eq(*category)),
+    ///             None => Condition::all(),
+    ///         }
     ///     },
     /// );
     /// ```
@@ -190,6 +194,10 @@ where
     }
 
     let base = slugify(&source_text(&model, &config.sources), &config.options);
+    if !insert && still_fits(&model, config, &base) {
+        // Saving the same text again keeps `hello-1` instead of renaming it `hello`.
+        return Ok(model);
+    }
     let mut scope = config
         .scope
         .as_ref()
@@ -209,11 +217,15 @@ fn should_generate<A: ActiveModelTrait>(model: &A, insert: bool, config: &SlugCo
     let enabled = if insert {
         config.on_create
     } else {
+        // Every source must be known: a partial update with only some sources set
+        // would build the slug from part of the text.
+        let sources = config.sources.iter().map(|column| model.get(*column));
         config.on_update
             && config
                 .sources
                 .iter()
                 .any(|column| model.get(*column).is_set())
+            && sources.clone().all(|value| !value.is_not_set())
     };
     if !enabled {
         return false;
@@ -222,6 +234,21 @@ fn should_generate<A: ActiveModelTrait>(model: &A, insert: bool, config: &SlugCo
         return false;
     }
     !(config.prevent_overwrite && text_of(model.get(config.target)).is_some_and(|s| !s.is_empty()))
+}
+
+/// Whether the current slug is already `base` or `base` with a numeric suffix.
+fn still_fits<A: ActiveModelTrait>(model: &A, config: &SlugConfig<A>, base: &str) -> bool {
+    let Some(current) = text_of(model.get(config.target)) else {
+        return false;
+    };
+    if current == base {
+        return true;
+    }
+    let prefix = format!("{base}{}", config.options.separator_str());
+    config.options.has_default_suffix()
+        && current
+            .strip_prefix(&prefix)
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The source columns joined with spaces; empty and non-text columns are skipped.

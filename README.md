@@ -22,7 +22,7 @@ Describe the slug once, and every insert gets one: `"Rust for PHP developers"` b
 - **Any language** — every script is transliterated to ASCII; official national rules per feature (`uk` today), or your own
 - **Safe for URLs** — slugs stay stable on update by default; reserved words (`new`, `edit`) never become slugs
 - **Flexible** — several source columns, separator, length, custom suffixes, conditional skipping
-- **Tested** — against a real database (in-memory SQLite), every doc example compiled
+- **Tested** — against a real database (in-memory SQLite), every API doc example compiled
 
 ## Installation
 
@@ -78,12 +78,14 @@ SlugConfig::new([posts::Column::Title], posts::Column::Slug)
     .on_create(true)          // default: on
     .on_update(true)          // default: off, see below
     .prevent_overwrite(true)  // default: off; keep a slug an editor typed in
-    .skip_when(|post: &posts::ActiveModel| post.draft.clone().unwrap())
+    .skip_when(|post: &posts::ActiveModel| post.draft.try_as_ref() == Some(&true))
 ```
 
 `on_update` is off by default: changing a slug breaks every link to the old URL. When it is
-on, the slug is rebuilt only if a source column changed, and a row never collides with its
-own slug.
+on, the slug is rebuilt when a source column is set on the model and gives another slug:
+saving the same title again keeps `hello-1` as it is. A partial update that sets only some
+of several source columns leaves the slug alone, and a row never collides with its own
+slug.
 
 ### Several source columns
 
@@ -97,7 +99,10 @@ SlugConfig::new([people::Column::FirstName, people::Column::LastName], people::C
 ```rust
 SlugConfig::new([posts::Column::Title], posts::Column::Slug)
     .scope(|post: &posts::ActiveModel| {
-        Condition::all().add(posts::Column::CategoryId.eq(post.category_id.clone().unwrap()))
+        match post.category_id.try_as_ref() {
+            Some(category) => Condition::all().add(posts::Column::CategoryId.eq(*category)),
+            None => Condition::all(),
+        }
     })
 // "hello" can exist once per category
 ```
@@ -107,6 +112,19 @@ outside the trash, so a trashed post frees its slug:
 
 ```rust
 .scope(|_| Condition::all().add(posts::Column::DeletedAt.is_null()))
+```
+
+### Back it with a unique index
+
+The slug is checked, then saved: two requests saving "Hello" at the same moment can both
+see `hello` as free. Add a unique index on the slug (with the scope columns, and
+`WHERE deleted_at IS NULL` for soft deletes) so the database refuses the second one, and
+retry that save:
+
+```rust
+manager
+    .create_index(Index::create().name("posts_slug_unique").table(Posts::Table).col(Posts::Slug).unique().to_owned())
+    .await?;
 ```
 
 ## Options

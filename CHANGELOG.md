@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-11-30
+
+### Fixed
+
+- With `on_update`, saving the same source text again keeps the slug: `hello-1` is no longer
+  renamed `hello` when `hello` has become free.
+- A partial update that sets only some of several source columns leaves the slug alone
+  instead of building it from part of the text.
+- A suffixed slug fits `max_length`: the base is shortened to make room for the suffix.
+- Cutting to `max_length` drops a partial multi-character separator at the end.
+
+### Changed
+
+- Docs: back the slug with a unique index, since two concurrent saves can pick the same
+  slug; doc examples no longer `unwrap` columns that may be unset.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added
@@ -19,4 +35,5 @@ All notable changes to this project are documented here. The format follows
 - `languages::Ukrainian` behind the `uk` feature: official romanization
   (Cabinet of Ministers resolution No. 55, 2010).
 
+[0.1.1]: https://github.com/axvilab/sea-orm-sluggable/releases/tag/v0.1.1
 [0.1.0]: https://github.com/axvilab/sea-orm-sluggable/releases/tag/v0.1.0

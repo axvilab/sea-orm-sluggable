@@ -4,7 +4,7 @@ use crate::config::SlugOptions;
 ///
 /// Transliterates to ASCII, lowercases, keeps letters and digits, joins the
 /// rest with the separator and cuts to `max_length`. Apostrophes are dropped,
-/// so "don't" becomes "dont", as in Laravel's `Str::slug`.
+/// so "don't" becomes "dont", not "don-t".
 ///
 /// ```
 /// use sea_orm_sluggable::{slugify, SlugOptions};
@@ -34,7 +34,7 @@ pub fn slugify(text: &str, options: &SlugOptions) -> String {
 }
 
 /// Shortens `slug` to at most `max_length` bytes without leaving a dangling separator.
-fn cut(mut slug: String, max_length: usize, separator: &str) -> String {
+pub fn cut(mut slug: String, max_length: usize, separator: &str) -> String {
     if slug.len() <= max_length {
         return slug;
     }
@@ -45,10 +45,19 @@ fn cut(mut slug: String, max_length: usize, separator: &str) -> String {
     }
     slug.truncate(end);
 
-    while !separator.is_empty() && slug.ends_with(separator) {
-        slug.truncate(slug.len() - separator.len());
+    // Drop a trailing separator, or the start of one the cut went through.
+    while let Some(len) = trailing_separator(&slug, separator) {
+        slug.truncate(slug.len() - len);
     }
     slug
+}
+
+/// The length of the longest non-empty start of `separator` that `slug` ends with.
+fn trailing_separator(slug: &str, separator: &str) -> Option<usize> {
+    (1..=separator.len())
+        .rev()
+        .filter(|&len| separator.is_char_boundary(len))
+        .find(|&len| slug.ends_with(&separator[..len]))
 }
 
 #[cfg(test)]
@@ -94,5 +103,11 @@ mod tests {
     #[test]
     fn returns_empty_when_nothing_is_left() {
         assert_eq!(slug("!!! ???"), "");
+    }
+
+    #[test]
+    fn cutting_drops_a_partial_separator() {
+        let options = SlugOptions::default().separator("--").max_length(6);
+        assert_eq!(slugify("hello world", &options), "hello");
     }
 }

@@ -141,11 +141,26 @@ impl SlugOptions {
     }
 
     /// `base` plus the separator and the suffix for this attempt.
+    /// `base`, the separator and the suffix for `attempt`, with `base` shortened so
+    /// the whole slug still fits `max_length`.
     pub(crate) fn with_suffix(&self, base: &str, attempt: u32) -> String {
         let suffix = self
             .suffix
             .as_ref()
             .map_or_else(|| attempt.to_string(), |make| make(base, attempt));
+        let room = self
+            .max_length
+            .saturating_sub(self.separator.len() + suffix.len());
+        let short = crate::text::cut(base.to_string(), room, &self.separator);
+        let base = if short.is_empty() {
+            base
+        } else {
+            short.as_str()
+        };
         format!("{base}{}{suffix}", self.separator)
+    }
+
+    pub(crate) const fn has_default_suffix(&self) -> bool {
+        self.suffix.is_none()
     }
 }
