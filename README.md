@@ -12,8 +12,7 @@
 [![license](https://img.shields.io/crates/l/sea-orm-sluggable)](#license)
 
 Describe the slug once, and every insert gets one: `"Rust for PHP developers"` becomes
-`rust-for-php-developers`, the next one `rust-for-php-developers-1`. Think
-[spatie/laravel-sluggable](https://github.com/spatie/laravel-sluggable), for SeaORM.
+`rust-for-php-developers`, the next one `rust-for-php-developers-1`.
 
 ## Features
 
@@ -147,7 +146,7 @@ SlugConfig::new([posts::Column::Title], posts::Column::Slug).options(
 
 A post titled "New" must not take the slug `new` and shadow your `/posts/new` route. List the
 words your routes use, and such a slug gets a suffix instead (`new-1`). The comparison ignores
-case. The idea comes from Rails' [FriendlyId](https://github.com/norman/friendly_id).
+case.
 
 ### Without a model
 
@@ -205,26 +204,6 @@ impl Transliterator for Polish {
 `fill_slug` returns `SlugError::Empty` when the source has no letters or digits (for example
 `"!!!"`), and `SlugError::Db` when the uniqueness query fails. Inside `before_save` the `?`
 turns both into `DbErr`.
-
-## Coming from Laravel
-
-| spatie/laravel-sluggable (v6) | sea-orm-sluggable |
-|---|---|
-| `#[Sluggable]` / `use HasSlug` + `getSlugOptions()` | `impl Sluggable` + `fill_slug` in `before_save` |
-| `from: 'title'` / `generateSlugsFrom('title')` | `SlugConfig::new([Column::Title], ...)` |
-| `to: 'slug'` / `saveSlugsTo('slug')` | `SlugConfig::new(..., Column::Slug)` |
-| `onUpdate: false` | the default; `.on_update(true)` to regenerate |
-| `preventOverwrite: true` | `.prevent_overwrite(true)` |
-| `skipGenerateWhen(fn)` | `.skip_when(fn)` |
-| `extraScope(fn)` | `.scope(fn)` |
-| `separator: '_'` | `SlugOptions::separator("_")` |
-| `maxLength: 100` | `SlugOptions::max_length(100)` |
-| `startSlugSuffixFrom(2)` | `SlugOptions::suffix_start(2)` |
-| `useSuffixOnFirstOccurrence()` | `SlugOptions::suffix_on_first(true)` |
-| `usingSuffixGenerator(fn)` | `SlugOptions::suffix_with(fn)` |
-| `language: 'uk'` | `SlugOptions::transliterator(Ukrainian)` |
-| `Post::findBySlug($slug)` | `find_by_slug::<posts::Entity, _>(...)` |
-| — | `SlugOptions::reserved([...])` |
 
 ## Contributing
 
